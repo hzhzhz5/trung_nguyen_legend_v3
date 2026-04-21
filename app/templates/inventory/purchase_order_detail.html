@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Chi tiết phiếu nhập{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Chi tiết phiếu nhập</h2>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('inventory.purchase_orders_list') }}" class="btn btn-secondary">Quay lại</a>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <p><strong>Mã phiếu:</strong> {{ purchase_order.purchase_order_code }}</p>
+        <p><strong>Nhà cung cấp:</strong> {{ purchase_order.supplier.supplier_name }}</p>
+        <p><strong>Cửa hàng:</strong> {{ purchase_order.store.store_name }}</p>
+        <p><strong>Người tạo:</strong> {{ purchase_order.creator.full_name if purchase_order.creator else 'Admin hoặc chưa gắn nhân viên' }}</p>
+        <p><strong>Trạng thái:</strong> {{ purchase_order.status }}</p>
+        <p><strong>Tổng tiền:</strong> {{ "{:,.0f}".format(purchase_order.total_amount or 0) }} đ</p>
+        <p><strong>Ghi chú:</strong> {{ purchase_order.note or '' }}</p>
+
+        <hr>
+        <p><strong>Ngày gửi duyệt:</strong> {{ purchase_order.submitted_at.strftime('%Y-%m-%d %H:%M:%S') if purchase_order.submitted_at else '' }}</p>
+        <p><strong>Admin duyệt:</strong> {{ purchase_order.approved_by or '' }}</p>
+        <p><strong>Ngày duyệt:</strong> {{ purchase_order.approved_at.strftime('%Y-%m-%d %H:%M:%S') if purchase_order.approved_at else '' }}</p>
+        <p><strong>Admin từ chối:</strong> {{ purchase_order.rejected_by or '' }}</p>
+        <p><strong>Ngày từ chối:</strong> {{ purchase_order.rejected_at.strftime('%Y-%m-%d %H:%M:%S') if purchase_order.rejected_at else '' }}</p>
+        <p><strong>Lý do từ chối:</strong> {{ purchase_order.rejection_reason or '' }}</p>
+        <p><strong>Người xác nhận nhập kho:</strong> {{ purchase_order.confirmed_by or '' }}</p>
+        <p><strong>Ngày xác nhận nhập kho:</strong> {{ purchase_order.confirmed_at.strftime('%Y-%m-%d %H:%M:%S') if purchase_order.confirmed_at else '' }}</p>
+    </div>
+</div>
+
+{% if purchase_order.status == 'draft' %}
+<div class="card shadow-sm mb-3">
+    <div class="card-header">
+        <h4 class="mb-0">Thêm nguyên liệu</h4>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('inventory.add_purchase_order_item', purchase_order_id=purchase_order.purchase_order_id) }}">
+            {{ add_form.hidden_tag() }}
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    {{ add_form.ingredient_id.label(class="form-label") }}
+                    {{ add_form.ingredient_id(class="form-select") }}
+                </div>
+
+                <div class="col-md-2 mb-3">
+                    {{ add_form.quantity.label(class="form-label") }}
+                    {{ add_form.quantity(class="form-control") }}
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    {{ add_form.unit_price.label(class="form-label") }}
+                    {{ add_form.unit_price(class="form-control") }}
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    {{ add_form.note.label(class="form-label") }}
+                    {{ add_form.note(class="form-control") }}
+                </div>
+            </div>
+
+            {{ add_form.submit(class="btn btn-primary") }}
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm mb-3">
+    <div class="card-header">
+        <h4 class="mb-0">Các nguyên liệu trong phiếu</h4>
+    </div>
+    <div class="card-body">
+        {% if purchase_order.items %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nguyên liệu</th>
+                        <th>Số lượng</th>
+                        <th>Đơn giá</th>
+                        <th>Thành tiền</th>
+                        <th>Ghi chú</th>
+                        {% if purchase_order.status == 'draft' %}
+                        <th width="100">Thao tác</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in purchase_order.items %}
+                    <tr>
+                        <td>{{ item.purchase_order_item_id }}</td>
+                        <td>{{ item.ingredient.ingredient_name }}</td>
+                        <td>{{ item.quantity }} {{ item.ingredient.unit }}</td>
+                        <td>{{ "{:,.0f}".format(item.unit_price) }} đ</td>
+                        <td>{{ "{:,.0f}".format(item.line_total) }} đ</td>
+                        <td>{{ item.note or '' }}</td>
+                        {% if purchase_order.status == 'draft' %}
+                        <td>
+                            <form method="POST" action="{{ url_for('inventory.delete_purchase_order_item', purchase_order_id=purchase_order.purchase_order_id, item_id=item.purchase_order_item_id) }}"
+                                  onsubmit="return confirm('Bạn có chắc muốn xóa dòng này?');">
+                                <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mb-0">Phiếu nhập chưa có nguyên liệu nào.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body d-flex flex-wrap gap-2">
+
+        {% if current_user.role.role_name == 'MANAGER' and purchase_order.status == 'draft' %}
+            <form method="POST" action="{{ url_for('inventory.submit_purchase_order', purchase_order_id=purchase_order.purchase_order_id) }}">
+                {{ submit_form.hidden_tag() }}
+                {{ submit_form.submit(class="btn btn-warning", onclick="return confirm('Gửi phiếu này cho admin duyệt?');") }}
+            </form>
+
+            <form method="POST" action="{{ url_for('inventory.delete_purchase_order', purchase_order_id=purchase_order.purchase_order_id) }}">
+                {{ delete_form.hidden_tag() }}
+                {{ delete_form.submit(class="btn btn-danger", onclick="return confirm('Bạn có chắc muốn xóa phiếu nhập nháp này?');") }}
+            </form>
+        {% endif %}
+
+        {% if current_user.role.role_name == 'ADMIN' and purchase_order.status == 'pending_approval' %}
+        <div class="w-100">
+            <div class="border rounded-3 p-3 bg-light">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0 fw-bold text-dark">Xử lý phiếu nhập</h6>
+                    <small class="text-muted">Duyệt hoặc từ chối phiếu này</small>
+                </div>
+
+                <form id="rejectForm"
+                    method="POST"
+                    action="{{ url_for('inventory.reject_purchase_order', purchase_order_id=purchase_order.purchase_order_id) }}"
+                    class="mb-0">
+                    {{ reject_form.hidden_tag() }}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-danger">Lý do từ chối</label>
+                        {{ reject_form.rejection_reason(
+                            class="form-control",
+                            placeholder="Nhập lý do từ chối nếu không duyệt phiếu"
+                        ) }}
+                    </div>
+                </form>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <form method="POST"
+                        action="{{ url_for('inventory.approve_purchase_order', purchase_order_id=purchase_order.purchase_order_id) }}"
+                        class="mb-0">
+                        {{ approve_form.hidden_tag() }}
+                        <button type="submit"
+                                class="btn btn-success px-4"
+                                onclick="return confirm('Duyệt phiếu nhập này?');">
+                            Duyệt phiếu
+                        </button>
+                    </form>
+
+                    <button type="submit"
+                            form="rejectForm"
+                            class="btn btn-outline-danger px-4"
+                            onclick="return confirm('Từ chối phiếu nhập này?');">
+                        Từ chối
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if current_user.role.role_name == 'MANAGER' and purchase_order.status == 'approved' %}
+            <form method="POST" action="{{ url_for('inventory.confirm_purchase_order', purchase_order_id=purchase_order.purchase_order_id) }}">
+                {{ confirm_form.hidden_tag() }}
+                {{ confirm_form.submit(class="btn btn-success", onclick="return confirm('Xác nhận nhập kho cho phiếu này?');") }}
+            </form>
+        {% endif %}
+
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Phiếu nhập hàng{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Phiếu nhập hàng</h2>
+    {% if current_user.role.role_name == 'MANAGER' %}
+    <a href="{{ url_for('inventory.create_purchase_order') }}" class="btn btn-primary">Tạo phiếu nhập</a>
+    {% endif %}
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="start_date" class="form-label">Từ ngày</label>
+                <input type="date"
+                       id="start_date"
+                       name="start_date"
+                       class="form-control"
+                       value="{{ start_date or '' }}">
+            </div>
+
+            <div class="col-md-4">
+                <label for="end_date" class="form-label">Đến ngày</label>
+                <input type="date"
+                       id="end_date"
+                       name="end_date"
+                       class="form-control"
+                       value="{{ end_date or '' }}">
+            </div>
+
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    Lọc dữ liệu
+                </button>
+                <a href="{{ url_for('inventory.purchase_orders_list') }}" class="btn btn-outline-secondary">
+                    Đặt lại
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {% if purchase_orders %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Mã phiếu</th>
+                        <th>Nhà cung cấp</th>
+                        <th>Cửa hàng</th>
+                        <th>Ngày nhập</th>
+                        <th>Trạng thái</th>
+                        <th>Tổng tiền</th>
+                        <th width="220">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for po in purchase_orders %}
+                    <tr>
+                        <td>{{ po.purchase_order_id }}</td>
+                        <td>{{ po.purchase_order_code }}</td>
+                        <td>{{ po.supplier.supplier_name }}</td>
+                        <td>{{ po.store.store_name }}</td>
+                        <td>{{ po.order_date.strftime('%Y-%m-%d %H:%M:%S') if po.order_date else '' }}</td>
+                        <td>
+                            {% if po.status == "draft" %}
+                                <span class="badge bg-secondary">Nháp</span>
+                            {% elif po.status == "pending_approval" %}
+                                <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                            {% elif po.status == "rejected" %}
+                                <span class="badge bg-danger">Bị từ chối</span>
+                            {% elif po.status == "approved" %}
+                                <span class="badge bg-info text-dark">Đã duyệt</span>
+                            {% elif po.status == "completed" %}
+                                <span class="badge bg-success">Hoàn thành</span>
+                            {% else %}
+                                <span class="badge bg-dark">{{ po.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ "{:,.0f}".format(po.total_amount or 0) }} đ</td>
+                        <td>
+                            <a href="{{ url_for('inventory.purchase_order_detail', purchase_order_id=po.purchase_order_id) }}" class="btn btn-info btn-sm">Chi tiết</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mb-0">Chưa có phiếu nhập nào.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

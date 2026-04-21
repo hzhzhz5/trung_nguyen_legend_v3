@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/order-pos.css') }}">
+
+<div class="container-fluid order-pos-page">
+    <div class="pos-layout">
+        <div class="pos-left">
+            <div class="pos-toolbar">
+                <input
+                    type="text"
+                    id="product-search"
+                    class="form-control"
+                    placeholder="Tìm món, mã món, từ khóa..."
+                >
+
+                <select id="product-category-select" class="form-select">
+                    <option value="">Tất cả danh mục</option>
+                    {% for category_name in category_names %}
+                        <option value="{{ category_name }}">{{ category_name }}</option>
+                    {% endfor %}
+                </select>
+                
+                <form
+                    method="POST"
+                    action="{{ url_for('sales.cancel_order', order_id=order.order_id, next_page='create') }}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Quay lại sẽ hủy đơn hiện tại. Bạn có chắc không?');"
+                >
+                    <button type="submit" class="btn btn-secondary">Quay lại</button>
+                </form>
+            </div>
+
+            <div class="category-tabs">
+                <button type="button" class="category-chip active" data-category="">Tất cả</button>
+                {% for category_name in category_names %}
+                    <button type="button" class="category-chip" data-category="{{ category_name }}">
+                        {{ category_name }}
+                    </button>
+                {% endfor %}
+            </div>
+
+            <div class="product-grid">
+                {% for product in products %}
+                    {% set category_name = product.category.category_name if product.category else '' %}
+                    <div
+                        class="product-card"
+                        data-name="{{ product.product_name }}"
+                        data-code="{{ product.product_code }}"
+                        data-category="{{ category_name }}"
+                    >
+                        <div class="product-image-wrap">
+                            <img
+                                src="{{ product.image_url if product.image_url else url_for('static', filename='img/no-image.png') }}"
+                                alt="{{ product.product_name }}"
+                                class="product-image"
+                                data-fallback-src="{{ url_for('static', filename='img/no-image.png') }}"
+                                onerror="this.onerror=null; this.src=this.dataset.fallbackSrc;"
+                            >
+                        </div>
+
+                        <div class="product-body">
+                            <h3 class="product-name">{{ product.product_name }}</h3>
+
+                            <div class="product-meta">
+                                {% if category_name %}
+                                    {{ category_name }}
+                                {% else %}
+                                    Chưa phân loại
+                                {% endif %}
+                            </div>
+
+                            <div class="product-footer">
+                                <div class="product-price">{{ "{:,.0f}".format(product.price or 0) }}đ</div>
+                                <button
+                                    type="button"
+                                    class="product-add-btn"
+                                    data-product-id="{{ product.product_id }}"
+                                    data-product-name="{{ product.product_name }}"
+                                >
+                                    Thêm
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <form
+                id="quick-add-form"
+                method="POST"
+                action="{{ url_for('sales.add_order_item', order_id=order.order_id) }}"
+                class="hidden-add-form"
+            >
+                {{ form.hidden_tag() }}
+                {{ form.product_id() }}
+                {{ form.quantity() }}
+                {{ form.note(value='') }}
+            </form>
+        </div>
+
+        <div class="pos-right">
+            <div class="order-side-title">Đơn hàng</div>
+
+            <div class="order-info-box">
+                <p><strong>Mã đơn:</strong> {{ order.order_code }}</p>
+
+                {% if order.customer_name %}
+                    <p><strong>Khách hàng:</strong> {{ order.customer_name }}</p>
+                {% else %}
+                    <p><strong>Khách hàng:</strong> Khách lẻ</p>
+                {% endif %}
+
+                <p>
+                    <strong>Hình thức:</strong>
+                    {% if order.order_type == "dine_in" %}
+                        Tại quán
+                    {% elif order.order_type == "takeaway" %}
+                        Mang đi
+                    {% elif order.order_type == "delivery" %}
+                        Ship
+                    {% else %}
+                        {{ order.order_type }}
+                    {% endif %}
+                </p>
+
+                {% if order.table %}
+                    <p><strong>Bàn:</strong> {{ order.table.table_code }}</p>
+                {% endif %}
+
+                <p><strong>Trạng thái:</strong> {{ order.status }}</p>
+            </div>
+
+            <div class="order-note-area">
+                <label class="form-label fw-bold">Ghi chú đơn</label>
+                <textarea class="form-control" rows="3" readonly>{{ order.note or '' }}</textarea>
+            </div>
+
+            <div class="order-items-box">
+                <h5 class="mb-3">Danh sách món</h5>
+
+                {% if order.order_items %}
+                    {% for item in order.order_items %}
+                        <div class="order-item-row">
+                            <div>
+                                <div class="order-item-name">{{ item.product.product_name }}</div>
+                                <div class="text-muted small">{{ item.note or "-" }}</div>
+                            </div>
+                            <div>x{{ item.quantity }}</div>
+                            <div>{{ "{:,.0f}".format(item.unit_price or 0) }}đ</div>
+                            <div class="text-end">
+                                <div>{{ "{:,.0f}".format(item.line_total or 0) }}đ</div>
+                                {% if order.status == "pending" %}
+                                    <form
+                                        method="POST"
+                                        action="{{ url_for('sales.delete_order_item', order_id=order.order_id, item_id=item.order_item_id) }}"
+                                        class="mt-2"
+                                    >
+                                        <button type="submit" class="btn btn-sm btn-danger">Xóa</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted">Chưa có món nào.</div>
+                {% endif %}
+            </div>
+
+            <div class="order-summary-box">
+                <div class="order-total-line">
+                    <span>Tạm tính</span>
+                    <span>{{ "{:,.0f}".format(order.subtotal or 0) }}đ</span>
+                </div>
+                <div class="order-total-line">
+                    <span>Phí ship</span>
+                    <span>{{ "{:,.0f}".format(order.shipping_fee or 0) }}đ</span>
+                </div>
+                <div class="order-total-final">
+                    <span>Tổng cộng</span>
+                    <span>{{ "{:,.0f}".format(order.total_amount or 0) }}đ</span>
+                </div>
+            </div>
+
+            {% if order.status == "pending" %}
+                <a href="{{ url_for('sales.payment', order_id=order.order_id) }}" class="btn btn-success pos-action-btn">
+                    Thanh toán
+                </a>
+            {% endif %}
+
+            {% if order.status == "pending" %}
+                <form
+                    method="POST"
+                    action="{{ url_for('sales.cancel_order', order_id=order.order_id) }}"
+                    onsubmit="return confirm('Bạn có chắc muốn hủy đơn hàng này không? Dữ liệu đơn sẽ bị xóa.');"
+                >
+                    <button type="submit" class="btn btn-danger pos-action-btn">Hủy đơn hàng</button>
+                </form>
+            {% endif %}
+
+            {% if order.status == "paid" and order.order_type == "dine_in" %}
+                <form method="POST" action="{{ url_for('sales.clear_table', order_id=order.order_id) }}">
+                    <button type="submit" class="btn btn-warning pos-action-btn">Dọn bàn</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div id="quantity-modal" class="quantity-modal hidden">
+    <div class="quantity-modal-backdrop"></div>
+
+    <div class="quantity-modal-content">
+        <div class="quantity-modal-header">
+            <h4>Nhập số lượng</h4>
+            <button type="button" id="close-quantity-modal" class="quantity-close-btn">&times;</button>
+        </div>
+
+        <div class="quantity-modal-body">
+            <p id="quantity-product-name" class="quantity-product-name"></p>
+
+            <label for="modal-quantity-input" class="form-label">Số lượng</label>
+            <input
+                type="number"
+                id="modal-quantity-input"
+                class="form-control"
+                min="1"
+                value="1"
+            >
+        </div>
+
+        <div class="quantity-modal-footer">
+            <button type="button" id="cancel-quantity-btn" class="btn btn-secondary">Hủy</button>
+            <button type="button" id="confirm-quantity-btn" class="btn btn-primary">Thêm vào đơn</button>
+        </div>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/order-pos.js') }}"></script>
+{% endblock %}

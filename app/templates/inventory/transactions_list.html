@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Lịch sử giao dịch kho{% endblock %}
+
+{% block content %}
+<h2 class="mb-3">Lịch sử giao dịch kho</h2>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="start_date" class="form-label">Từ ngày</label>
+                <input type="date"
+                       id="start_date"
+                       name="start_date"
+                       class="form-control"
+                       value="{{ start_date or '' }}">
+            </div>
+
+            <div class="col-md-4">
+                <label for="end_date" class="form-label">Đến ngày</label>
+                <input type="date"
+                       id="end_date"
+                       name="end_date"
+                       class="form-control"
+                       value="{{ end_date or '' }}">
+            </div>
+
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    Lọc dữ liệu
+                </button>
+                <a href="{{ url_for('inventory.transactions_list') }}" class="btn btn-outline-secondary">
+                    Đặt lại
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {% if transactions %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Cửa hàng</th>
+                        <th>Nguyên liệu</th>
+                        <th>Loại giao dịch</th>
+                        <th>Số lượng</th>
+                        <th>Tham chiếu</th>
+                        <th>Người thực hiện</th>
+                        <th>Ngày xác nhận nhập kho</th>
+                        <th>Ghi chú</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for trx in transactions %}
+                    <tr>
+                        <td>{{ trx.transaction_id }}</td>
+                        <td>{{ trx.store.store_name }}</td>
+                        <td>{{ trx.ingredient.ingredient_name }}</td>
+                        <td>{{ trx.transaction_type }}</td>
+                        <td>{{ trx.quantity }} {{ trx.ingredient.unit }}</td>
+                        <td>{{ trx.reference_type or '' }} #{{ trx.reference_id or '' }}</td>
+                        <td>{{ trx.creator.full_name if trx.creator else 'Admin hoặc hệ thống' }}</td>
+                        <td>{{ trx.created_at.strftime('%Y-%m-%d %H:%M:%S') if trx.created_at else '' }}</td>
+                        <td>{{ trx.note or '' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mb-0">Chưa có giao dịch kho nào.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
